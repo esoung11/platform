@@ -9,7 +9,8 @@ Building toward **cloud security engineer**, NZ-based (pivoted from platform/Dev
 See `../CLAUDE.md`. Short: I drive the reasoning, mentor verifies; one step at a time; I write files + run commands; predict→run→see, break-then-fix, curveballs, end-of-session recall; no nudges unless I ask; cap meta-work. Mechanical chores (placeholders, boilerplate) can be "write it for me".
 
 ## Environment & access (NO SECRETS in this file)
-- **Beelink** — Proxmox host, always-on. `ssh root@192.168.1.250` (home LAN) or via Tailscale. 12 cores / 31GB.
+- **Beelink** — Proxmox host, always-on. `ssh root@192.168.1.250` (home LAN) or via Tailscale. 12 cores / 31GB. Web UI: **https://192.168.1.250:8006** (self-signed cert; user `root`, realm Linux PAM).
+- **Proxmox inventory** (`qm list; pct list`, 2026-11-08) — VMs: 100 opnsense, 200 k3s-server, 201 k3s-agent, 9000 `ubuntu-2404-template` (stopped, clone source). LXCs: 101 gitlab, 102 gitlab-runner, 103 pihole (DNS ad-blocker).
 - **ThinkPad** (Ubuntu) — client. Repos at `~/homelab`.
 - **Remote access** — Tailscale (Beelink = subnet router advertising `10.10.20.0/24`; ThinkPad on tailnet with `--accept-routes`). If `10.10.20.x` connects but hangs: don't run Ethernet + WiFi at once.
 - **Lab net `10.10.20.0/24`** — OPNsense .1, host .5, GitLab .10, runner .11, k3s-server .20, k3s-agent .21.
@@ -49,6 +50,10 @@ Found 2026-11-07:
 - **GitLab: `root` is the only human user** — daily work (pushes, MRs) runs as admin; the saved git credential is likely root's. Fix: personal user for daily work, `root` = break-glass only.
 - **GitLab: unknown project access token** — bot user `project_2_bot_…` means a project access token exists on project #2. Unknown project, scope, expiry. Fix: audit, scope down or revoke.
 - **`aws-infra` `main` not protected** — pushes go straight to `main` with no MR/review, on the repo that changes AWS. Fix: protect `main`; later, Terraform applies only from CI (Layer 3).
+Found 2026-11-08 (Beelink exposure audit):
+- ~~**Proxmox host: rpcbind on `0.0.0.0:111`**~~ ✅ fixed — no NFS storage in `/etc/pve/storage.cfg`, so `systemctl disable --now rpcbind.service rpcbind.socket`; confirmed `closed` by nmap from the ThinkPad.
+- Tailscale Serve/Funnel: none configured (nothing public via Tailscale).
+- **Still to check:** home-router port forwards / UPnP; full `nmap -sV` of `192.168.1.0/24` and `10.10.20.0/24`; SSH hardening (root + password login?); pending `apt` upgrades on the host.
 - **To investigate (L2.2):** existing CloudTrail bucket `aws-cloudtrail-logs-…` (created 2026-08-01) — which region, is the trail still logging, who can read it?
 
 ## Roadmap — three layers
@@ -80,6 +85,8 @@ Order: **Layer 2 first** (credits expire 2027-01-31; the Beelink has no deadline
 - **2026-10-19** — Encryption protects state from a breach (unreadable if stolen); locking protects it from two concurrent applies corrupting it. Different threats.
 - **2026-11-07** — Pivot to cloud security. ADRs are immutable: a changed decision (region) is a new ADR that supersedes the old one.
 - **2026-11-07** — Terraform's unit is the *folder*: one folder = one config = one state = one destroy. Resource label (`"state"`) ≠ real AWS name (`bucket = ...`, globally unique). Chicken-and-egg: create state bucket with local state, then migrate state into it. `-migrate-state` copies, doesn't delete. S3 refuses to delete non-empty buckets; `force_destroy` overrides (never on the live state bucket).
+
+- **2026-11-08** — Exposure audit: `ss -tlnp` bind address tells you who can reach a port (`127.0.0.1`/`[::1]` = host only; `0.0.0.0`/`*`/`[::]` = anyone on the network). Socket activation: `systemd` (pid 1) can hold a port and start the service on demand, so disable the `.socket` too, not just the `.service`. Verify from the attacker's side (nmap from another machine), not just the host's view.
 
 ## Starting a new chat
 Open `~/homelab` as the folder. First message: _"Read CLAUDE.md and platform/STATE.md. We're on <stage>."_ Update this file at the end of each stage.
