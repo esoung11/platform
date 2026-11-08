@@ -53,7 +53,14 @@ Found 2026-11-07:
 Found 2026-11-08 (Beelink exposure audit):
 - ~~**Proxmox host: rpcbind on `0.0.0.0:111`**~~ ✅ fixed — no NFS storage in `/etc/pve/storage.cfg`, so `systemctl disable --now rpcbind.service rpcbind.socket`; confirmed `closed` by nmap from the ThinkPad.
 - Tailscale Serve/Funnel: none configured (nothing public via Tailscale).
-- **Still to check:** home-router port forwards / UPnP; full `nmap -sV` of `192.168.1.0/24` and `10.10.20.0/24`; SSH hardening (root + password login?); pending `apt` upgrades on the host.
+- Home router (Vodafone hub): Port Mapping = none defined; DMZ/manual forwards none; connected devices = 5, all recognised.
+- **ACCEPTED RISK — router answers NAT-PMP with UPnP off.** Any device on the home LAN (`192.168.1.x`, e.g. IoT/TVs/phones) can open a port to the internet without anyone knowing; only visible in the router's UPnP mapping page.
+  - *Evidence:* `tailscale netcheck` on the Beelink → `PortMapping: NAT-PMP`; `natpmpc` from the ThinkPad → gateway `192.168.1.1` responds OK. Unchanged after re-saving UPnP off and rebooting the router. No NAT-PMP/PCP toggle in the hub UI. (Lesson: `upnpc` said "no IGD" — one tool's "nothing found" isn't proof.)
+  - *Current exposure:* one mapping — Tailscale WireGuard, UDP 41641 → Beelink (`tailscaled`). WireGuard drops unauthenticated packets silently.
+  - *Why accepted:* firmware can't disable it; lab VMs sit behind OPNsense on `10.10.20.x` and can't reach the router's NAT-PMP.
+  - *Compensating control:* check the router's UPnP mapping page for any entry that isn't Tailscale.
+  - *Revisit when:* setting up new VMs or networking projects (esp. the L1 hacking range / malware lab); any VM or container is attached to the home LAN bridge instead of behind OPNsense; a new device joins the home network; a mapping appears that isn't Tailscale. *Long-term fix:* OPNsense as edge firewall, or ask One NZ about firmware.
+- **Still to check:** full `nmap -sV` of `192.168.1.0/24` and `10.10.20.0/24`; outside-in scan of public IP (phone hotspot); SSH hardening (root + password login?); pending `apt` upgrades on the host.
 - **To investigate (L2.2):** existing CloudTrail bucket `aws-cloudtrail-logs-…` (created 2026-08-01) — which region, is the trail still logging, who can read it?
 
 ## Roadmap — three layers
