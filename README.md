@@ -119,7 +119,7 @@ docs/adr/            Architecture decision records
 
 ## Known limitations (honest homelab trade-offs)
 - Single control-plane node: no control-plane high availability.
-- The registry is plain HTTP inside the lab network.
+- The registry uses HTTP, reachable only inside the lab network (HTTPS planned).
 - CI builds images with privileged Docker-in-Docker (to be replaced with Kaniko).
 - Image tags are bumped in this repo by hand (to be automated).
 - No backups, monitoring or alerting yet.

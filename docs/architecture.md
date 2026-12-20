@@ -74,6 +74,6 @@ flowchart TB
 | Remote access | Any network → lab net | Tailscale (WireGuard, device-authenticated); no exposed ports |
 | Lab perimeter | Home LAN → lab net | OPNsense firewall; vmbr1 has no physical uplink |
 | CI → registry | Pipeline job → registry | Ephemeral `CI_JOB_TOKEN` per job. Weak point: privileged Docker-in-Docker |
-| Cluster → registry | Nodes → registry | Read-only pull secret. Weak point: plain HTTP (lab-internal only) |
+| Cluster → registry | Nodes → registry | Read-only pull secret. HTTP, lab-internal only (HTTPS planned) |
 | Argo CD → Git | Cluster → GitLab | Read-only project access token (`read_repository`) |
 | GitLab → GitHub | Lab → internet | Per-repo SSH deploy key; GitHub host key verified against published fingerprints |
