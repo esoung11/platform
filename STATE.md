@@ -1,6 +1,15 @@
 # Project state — cloud security platform
 
-_Last updated: 2026-11-07 (pivot to cloud security; L2.0 region move done)._
+_Last updated: 2026-12-20 (Session 0 planned before L2.1; credit principle; cert path; Beelink IP fix)._
+
+## ▶ NOW — Session 0 (free, urgent, before building L2.1)
+Fix the top weak point: `terraform-cli` IAM user has `AdministratorAccess` + long-lived keys in `~/.aws`. Use the AWS study-session skill. I'm at the keyboard.
+- [ ] Choose short-lived creds: **IAM Identity Center** vs an **assumed role** (decide + ADR).
+- [ ] Least-privilege permissions for Terraform (not `AdministratorAccess`).
+- [ ] Remove static access keys from disk (`~/.aws/credentials`) and deactivate/delete them in IAM.
+- [ ] `prevent_destroy` lifecycle on the state bucket (`aws-infra/bootstrap/`).
+- [ ] When done: move the two IAM items out of "Known weak points", add Session 0 to "Done", learning-log line.
+Then: **L2.1 → L2.2 → L2.3**.
 
 ## What this is & why
 Building toward **cloud security engineer**, NZ-based (pivoted from platform/DevOps on 2026-11-07). **One evolving fintech-style platform I build, attack and defend.** The homelab and AWS work so far become the target environment; security is layered on top. ~10 hrs/week, alongside a security course and TryHackMe.
@@ -9,12 +18,13 @@ Building toward **cloud security engineer**, NZ-based (pivoted from platform/Dev
 See `../CLAUDE.md`. Short: I drive the reasoning, mentor verifies; one step at a time; I write files + run commands; predict→run→see, break-then-fix, curveballs, end-of-session recall; no nudges unless I ask; cap meta-work. Mechanical chores (placeholders, boilerplate) can be "write it for me".
 
 ## Environment & access (NO SECRETS in this file)
-- **Beelink** — Proxmox host, always-on. `ssh root@192.168.1.250` (home LAN) or via Tailscale. 12 cores / 31GB. Web UI: **https://192.168.1.250:8006** (self-signed cert; user `root`, realm Linux PAM).
+- **Beelink** — Proxmox host (`proxmox.hub`), always-on. `ssh root@192.168.1.234` (home LAN) or via Tailscale (`100.114.143.75`, name `proxmox`). 12 cores / 31GB. Web UI: **https://192.168.1.234:8006** (self-signed cert; user `root`, realm Linux PAM).
+  - ⚠️ **Home-LAN IP changed** `.250` → `.234` (confirmed 2026-12-20: `.250` no reply; `.234:8006` serves the PVE cert). The router's DHCP moved it. **Fix: DHCP reservation for the Beelink's MAC in the Vodafone hub** (or a static IP in `/etc/network/interfaces`), then re-check. Tailscale IP is stable — prefer it in scripts/notes.
 - **Proxmox inventory** (`qm list; pct list`, 2026-11-08) — VMs: 100 opnsense, 200 k3s-server, 201 k3s-agent, 9000 `ubuntu-2404-template` (stopped, clone source). LXCs: 101 gitlab, 102 gitlab-runner, 103 pihole (DNS ad-blocker).
 - **ThinkPad** (Ubuntu) — client. Repos at `~/homelab`.
 - **Remote access** — Tailscale (Beelink = subnet router advertising `10.10.20.0/24`; ThinkPad on tailnet with `--accept-routes`). If `10.10.20.x` connects but hangs: don't run Ethernet + WiFi at once.
 - **Lab net `10.10.20.0/24`** — OPNsense .1, host .5, GitLab .10, runner .11, k3s-server .20, k3s-agent .21.
-- **GitLab CE** — http://10.10.20.10 (group `homelab`). Shell into a container: `ssh root@192.168.1.250` then `pct enter <id>` (101 GitLab, 102 runner).
+- **GitLab CE** — http://10.10.20.10 (group `homelab`). Shell into a container: `ssh root@192.168.1.234` then `pct enter <id>` (101 GitLab, 102 runner).
 - **kubectl** — from ThinkPad (`~/.kube/config`, server → 10.10.20.20). **Argo CD** — `kubectl port-forward -n argocd svc/argocd-server 8080:443` → https://localhost:8080 (user `admin`, password in my notes).
 - **AWS** — scoped IAM user `terraform-cli` (NOT root), creds in `~/.aws`. Region **`ap-southeast-2` (Sydney)**. Cost guardrails live: zero-spend budget + $5 runway + anomaly detection.
 - **AWS Free plan** — $119.76 credits (2026-10-19), **expires 2027-01-31**. On expiry/zero credits the account closes unless upgraded — the state bucket goes with it. Decide on upgrade before Jan.
@@ -66,6 +76,8 @@ Found 2026-11-08 (Beelink exposure audit):
 ## Roadmap — three layers
 Order: **Layer 2 first** (credits expire 2027-01-31; the Beelink has no deadline). Layer 1 grows with the course modules. Layer 3 is threaded through both.
 
+**Sprint principle — credits = run-costs only.** AWS credits are only for things that cost money to RUN (EC2, RDS, ALB, NAT, GuardDuty…). Defer all free work (docs, ADRs, homelab, ledger-api, CI scanners) until after the sprint. Sequence: **Session 0 → L2.1 → L2.2 → L2.3** first.
+
 ## Workload security track — ledger-api (deadline-free; after/alongside the AWS sprint)
 Grow ledger-api from skeleton → real double-entry ledger, securing each step.
 Each increment = build → attack → detect → fix, with a writeup. Fraud background = the edge.
@@ -99,6 +111,7 @@ can later be the app deployed into the L2.1 AWS stack.
 **Parked:** Prometheus/Grafana (Wazuh + CloudWatch cover it); more k8s/Argo work.
 
 ## Study alongside (not build)
+- **Cert decision:** AWS **Solutions Architect – Associate → Security – Specialty** (not Security+).
 - **Course** (order): Ethical Hacking (**current**) → Network Defence → Web Apps → SecOps & Incident Awareness.
 - **TryHackMe** Cyber Security 101 → SOC Level 1 → Defending AWS. **OverTheWire Bandit** for Linux reps.
 - Course ↔ project: Ethical Hacking → attack L1 lab · Network Defence → OPNsense/Suricata · Web Apps → OWASP-test `ledger-api` + Juice Shop · SecOps → triage Wazuh/GuardDuty alerts.
