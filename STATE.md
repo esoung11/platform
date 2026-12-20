@@ -66,6 +66,23 @@ Found 2026-11-08 (Beelink exposure audit):
 ## Roadmap — three layers
 Order: **Layer 2 first** (credits expire 2027-01-31; the Beelink has no deadline). Layer 1 grows with the course modules. Layer 3 is threaded through both.
 
+## Workload security track — ledger-api (deadline-free; after/alongside the AWS sprint)
+Grow ledger-api from skeleton → real double-entry ledger, securing each step.
+Each increment = build → attack → detect → fix, with a writeup. Fraud background = the edge.
+
+- W1 Core domain: accounts, double-entry transactions, balances. Money as integers/decimals
+  (no floats); DB constraints keep the ledger balanced.
+- W2 AuthN/AuthZ: users + login; per-account object-level authz. Attack: IDOR (move another
+  user's funds by changing an id) → fix + log denied attempts.
+- W3 Money-movement safety: idempotency keys, server-side amount checks, rate limiting.
+  Attack: replay, negative-amount, double-spend race → fix + tests.
+- W4 Audit + fraud detection (my edge): immutable audit log; simple fraud rules (velocity,
+  threshold, new-payee) → alerts into Wazuh/GuardDuty.
+- W5 AppSec in CI (Layer 3): Bandit + Trivy + Gitleaks gating the pipeline; OWASP-test it.
+
+Maps to: Layer 3 (appsec/DevSecOps) + Layer 1 (fraud alerts → detection). Runs on k3s;
+can later be the app deployed into the L2.1 AWS stack.
+
 **Layer 2 · Secure AWS deploy, broken & fixed — NOW**
 - ~~L2.0 Region move to Sydney + ADR-0005; `bootstrap/` split~~ ✅ 2026-11-07.
 - L2.1 EC2 + private RDS + ALB + SSM in Terraform.
