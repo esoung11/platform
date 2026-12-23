@@ -1,6 +1,6 @@
 # Project state — cloud security platform
 
-*Last updated: 2026-12-21 (Session 0a: STATE split into public + private after exposure finding; AWS account-plan decision; no-deadline sprint proposal; Semgrep, Fargate and Trivy proposals).*
+*Last updated: 2026-12-23 (Session 0 done: short-lived, least-privilege Terraform credentials).*
 
 > **Public file.** Addresses, access details, open findings and personal goals live in `~/homelab/private/STATE-private.md`, which is outside every mirrored repo. A finding moves here as a write-up once it is fixed.
 
@@ -17,12 +17,16 @@ Finding F-2026-12-20: this file was public on GitHub with the lab's addresses, t
 
 Then: **Session 0 → L2.1 → L2.2 → L2.3** (reorder proposed — see Key decisions).
 
-## ▶ NOW — Session 0 (free, urgent)
+## Session 0 — ✅ done 2026-12-23
 
-Short-lived, least-privilege Terraform credentials (design being decided). Details in private notes until done. Use the AWS study-session skill. I'm at the keyboard.
+Terraform now runs on short-lived, least-privilege credentials, with no static AWS keys. Write-up under "Findings — fixed".
 
-- ☐ **Decide the AWS account plan by ~2027-01-20** (credits expire 2027-01-31). The answer picks the Session 0 design.
-- ☐ When done: publish a write-up under "Findings — fixed", add Session 0 to "Done", learning-log line.
+- Daily sign-in: `aws login --profile signin`, then `AWS_PROFILE=terraform` for anything in `stack/`.
+- `iam/` and `bootstrap/` can only be changed by root (MFA, temporary credentials). Rare, on purpose.
+
+## ▶ NOW — L2.1 (stack in Terraform)
+
+- ☐ **Upgrade the AWS account plan by ~2027-01-20.** The Free plan ends 2027-01-31 and the account closes unless upgraded.
 
 ## What this is & why
 
@@ -40,13 +44,13 @@ See `../CLAUDE.md`. Short: I drive the reasoning, mentor verifies; one step at a
 - **Lab network** behind OPNsense — GitLab CE + runner, k3s (server + agent), Pi-hole, Ubuntu clone template.
 - **GitOps** — Argo CD on k3s deploys `ledger-api`.
 - **AWS** — region **ap-southeast-2 (Sydney)**. Cost guardrails live: zero-spend budget + $5 runway + anomaly detection.
-- **AWS Free plan** — credits **expire 2027-01-31**; account closes unless upgraded. Decision is in Session 0.
+- **AWS Free plan** — ends **2027-01-31**; account closes unless upgraded. **Credits last until 2027-07-31**, and a voluntary upgrade keeps them. Joining AWS Organizations (which Identity Center needs) can forfeit them under the Free Tier Terms, so not before they are used up.
 
 ## Repos (GitLab → mirrored to GitHub)
 
 - `platform/` GitOps config: `apps/ledger-api/`, `argocd/`, `docs/adr/` 0001–0008, `architecture.md`. (This file lives here.)
 - `ledger-api/` Flask `/health` + `/metrics`; CI lint(ruff) → test(pytest) → dockerize.
-- `aws-infra/` Terraform for AWS. **CURRENT WORK.** `bootstrap/` = state bucket (Sydney; never destroyed; its own state at key `bootstrap/terraform.tfstate`). `stack/` comes in L2.1 — one folder = one state, one key per folder. `docs/` six-piece evidence set, ADRs 0001–0005.
+- `aws-infra/` Terraform for AWS. **CURRENT WORK.** `bootstrap/` = state bucket (Sydney; `prevent_destroy`; its own state at key `bootstrap/terraform.tfstate`). `iam/` = the Terraform and EC2 roles (root-only changes). `stack/` comes in L2.1 — one folder = one state, one key per folder. `docs/` six-piece evidence set, ADRs 0001–0006.
 - `sample-app/` original bash pipeline (frozen). `repo-template/` starter with the six-piece evidence standard.
 
 ## Done
@@ -62,11 +66,12 @@ See `../CLAUDE.md`. Short: I drive the reasoning, mentor verifies; one step at a
 - **B3.1** six evidence docs in `aws-infra/docs`; ADRs 0002 region, 0003 remote state, 0004 IAM user not root.
 - **L2.0** region move: new Sydney state bucket in `aws-infra/bootstrap/` (applied with local state, then `init -migrate-state` into itself); Ireland bucket migrated out to local, `force_destroy` + destroyed; old root config removed. ADR-0005.
 - **0a** STATE split into public + private after F-2026-12-20; history of all five mirrored repos checked (grep + gitleaks, clean); fixed forward and republished (2026-12-21).
+- **Session 0** Terraform credentials: admin IAM user with a static key replaced by `aws login` (MFA) + the `terraform-deployer` role; static key deleted; `prevent_destroy` on the state bucket (2026-12-23).
 
 ## Key decisions
 
 - `platform/docs/adr/`: 0001 record ADRs · 0002 k3s · 0003 manifests in config repo · 0004 Argo CD · 0005 Tailscale · 0006 pin images by SHA · 0007 push-mirror deploy keys · 0008 scan + rewrite history before publishing.
-- `aws-infra/docs/adr/`: 0001 record ADRs · 0002 eu-west-1 (superseded) · 0003 remote state on S3 · 0004 IAM user not root · 0005 ap-southeast-2 Sydney.
+- `aws-infra/docs/adr/`: 0001 record ADRs · 0002 eu-west-1 (superseded) · 0003 remote state on S3 · 0004 IAM user not root (superseded) · 0005 ap-southeast-2 Sydney · 0006 `aws login` + assumed role for Terraform.
 - B3 design (2026-10-19): full commercial layout — VPC, private RDS, ALB, SSM (no SSH), CloudWatch — paid from credits, **`terraform destroy` after every session**.
 - **Proposed (2026-12-20, not yet ADRs):** No-deadline sprint: upgrade to Paid before ~2027-01-20 (remaining credits keep applying) and run only during sessions · order Session 0 → free baseline (CloudTrail, Prowler, Access Analyzer) → L2.1 → GuardDuty + L2.3 drills (GuardDuty last, so its 30-day trial covers the drills) · ECS Fargate instead of EC2 for L2.1 · Semgrep instead of Bandit for SAST (W5/Layer 3).
 
@@ -76,6 +81,7 @@ Open findings are tracked in private notes and published here once fixed.
 
 - **Proxmox host: rpcbind listening on all interfaces, port 111** ✅ fixed 2026-11-08 — no NFS storage in `/etc/pve/storage.cfg`, so `systemctl disable --now rpcbind.service rpcbind.socket`; confirmed closed by nmap from another machine. Lesson: disable the `.socket` too, and verify from the attacker's side.
 - **F-2026-12-20: public STATE.md exposed the environment map** ✅ fixed 2026-12-21 — `platform/` is push-mirrored to GitHub, and this file listed lab addresses, the open weak points and the state bucket name. No secrets. Fix: repo set private → file split into public plan + private notes (outside every repo) → full history of all five mirrored repos checked with grep (addresses, AWS key format, private keys, password/token/secret) and gitleaks (`--log-opts=--all`): no secrets → republished. **Fixed forward, history not rewritten:** it was already public (copies can't be recalled), the addresses are private ranges not reachable from the internet, and ADR-0008 keeps history rewrites for real secrets (rotate first). Lesson: publish write-ups after the fix, not open findings.
+- **Terraform ran as an admin user with a long-lived key** ✅ fixed 2026-12-23 — the IAM user `terraform-cli` had `AdministratorAccess` and a static access key on the laptop, so a stolen key meant full control of the account with no expiry. Fix: sign in with `aws login` (password + MFA, temporary credentials) → assume `terraform-deployer` (1 hour, MFA required). The role covers only the L2.1 services in Sydney, its own state folder, and passing one EC2 role; it has no permission to create users, keys or roles. The key is deleted and the user is no longer an admin. Verified with the IAM policy simulator (other regions, other state folders and IAM writes all denied) and by a real `AccessDenied`. Also added `prevent_destroy` to the state bucket, tested with `plan -destroy`. Lesson: prove the new way in works before removing the old one, and take admin away last.
 
 ## Roadmap — three layers
 
@@ -130,6 +136,7 @@ Maps to: Layer 3 (appsec/DevSecOps) + Layer 1 (fraud alerts → detection). Runs
 - **2026-11-07** — Terraform's unit is the *folder*: one folder = one config = one state = one destroy. Resource label (`"state"`) ≠ real AWS name (`bucket = ...`, globally unique). Chicken-and-egg: create state bucket with local state, then migrate state into it. `-migrate-state` copies, doesn't delete. S3 refuses to delete non-empty buckets; `force_destroy` overrides (never on the live state bucket).
 - **2026-11-08** — Exposure audit: `ss -tlnp` bind address tells you who can reach a port (`127.0.0.1`/`[::1]` = host only; `0.0.0.0`/`*`/`[::]` = anyone on the network). Socket activation: systemd (pid 1) can hold a port and start the service on demand, so disable the `.socket` too, not just the `.service`. Verify from the attacker's side (nmap from another machine), not just the host's view.
 - **2026-12-20** — A plan file in a public repo is an attacker's map. Publish write-ups *after* the fix; keep open findings private. Fix forward when nothing secret leaked; rewrite history only for real secrets, and rotate them first. S3 bucket names are global: once a bucket is deleted anyone can claim its name, so never point Terraform at a name you no longer own.
+- **2026-12-23** — A role has two halves: the *trust policy* (who may borrow it) and the *permissions policy* (what it can do). MFA belongs to the request, not the user, so a static key fails an MFA condition. `terraform validate` checks grammar, not meaning; the plan shows what AWS will receive. Whoever can write a state file can steer the next `apply`, so each identity gets only its own state folder.
 
 ## Starting a new chat
 
